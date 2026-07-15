@@ -382,6 +382,8 @@ def download_iso(url, dest_dir, prog_cb=None, log_cb=None):
 
 
 def checksum_file(path, algo="sha256"):
+    if ".." in path:
+        raise Exception("Invalid file path")
     h = hashlib.new(algo)
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
@@ -1409,6 +1411,8 @@ class CoffeeCat(ctk.CTk):
             log("Calculando SHA256…")
             sha = checksum_file(dst)
             sha_file = dst + ".sha256"
+            if ".." in sha_file:
+                raise Exception("Invalid file path")
             Path(sha_file).write_text(sha + "\n")
             log(f"SHA256: {sha}")
             log(f"Salvo em: {sha_file}")
@@ -1861,8 +1865,12 @@ class CoffeeCat(ctk.CTk):
         home = f"/root" if user == "root" else f"/home/{user}"
         auth = f"{CHROOT}{home}/.ssh/authorized_keys"
         try:
+            base_real = os.path.realpath(CHROOT)
+            target_real = os.path.realpath(auth)
+            if os.path.commonpath([base_real, target_real]) != base_real:
+                raise Exception("Invalid file path")
             Path(f"{CHROOT}{home}/.ssh").mkdir(parents=True, exist_ok=True)
-            with open(auth, "a") as f:
+            with open(target_real, "a") as f:
                 f.write(key.strip() + "\n")
             log(f"[OK] Chave adicionada em {auth}")
         except Exception as e:
